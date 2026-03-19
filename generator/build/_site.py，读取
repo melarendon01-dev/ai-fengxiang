@@ -1,0 +1,328 @@
+import os
+import json
+from datetime import datetime
+
+# 配置
+DATA_DIR = '../data'
+OUTPUT_DIR = '../docs'
+INDEX_TEMPLATE = '''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{title}</title>
+    <style>
+        * {{
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }}
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            background-color: #fafafa;
+        }}
+        header {{
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+        }}
+        h1 {{
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: #222;
+        }}
+        .subtitle {{
+            color: #666;
+            font-size: 1.1rem;
+        }}
+        .item-list {{
+            list-style: none;
+        }}
+        .item {{
+            background: white;
+            padding: 25px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }}
+        .item:hover {{
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }}
+        .item h2 {{
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }}
+        .item h2 a {{
+            color: #222;
+            text-decoration: none;
+        }}
+        .item h2 a:hover {{
+            color: #0066cc;
+        }}
+        .meta {{
+            color: #999;
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+        }}
+        .description {{
+            color: #555;
+            margin-bottom: 15px;
+        }}
+        .tags {{
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }}
+        .tag {{
+            background: #f0f0f0;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            color: #666;
+        }}
+        nav {{
+            margin-bottom: 30px;
+        }}
+        nav a {{
+            color: #0066cc;
+            text-decoration: none;
+            margin-right: 20px;
+        }}
+        nav a:hover {{
+            text-decoration: underline;
+        }}
+        footer {{
+            margin-top: 50px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            text-align: center;
+            color: #999;
+            font-size: 0.9rem;
+        }}
+        .content {{
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            line-height: 1.8;
+        }}
+        .content h1 {{
+            margin-bottom: 20px;
+        }}
+        .content p {{
+            margin-bottom: 1em;
+        }}
+        @media (max-width: 600px) {{
+            body {{
+                padding: 20px 15px;
+            }}
+            .content {{
+                padding: 20px;
+            }}
+            .item {{
+                padding: 18px;
+            }}
+        }}
+    </style>
+</head>
+<body>
+    <header>
+        <h1>{site_title}</h1>
+        <p class="subtitle">{site_subtitle}</p>
+    </header>
+    {nav}
+    {content}
+    <footer>
+        <p>Generated on {generated_date}</p>
+    </footer>
+</body>
+</html>
+'''
+
+NAV_HTML = '''
+<nav>
+    <a href="index.html">首页</a>
+    <a href="archive.html">归档</a>
+</nav>
+'''
+
+def load_data():
+    """加载所有JSON数据文件"""
+    items = []
+    if not os.path.exists(DATA_DIR):
+        print(f"警告：目录 {DATA_DIR} 不存在")
+        return items
+    
+    for filename in os.listdir(DATA_DIR):
+        if filename.endswith('.json'):
+            filepath = os.path.join(DATA_DIR, filename)
+            try:
+                with open(filepath, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    data['source_file'] = filename
+                    items.append(data)
+            except Exception as e:
+                print(f"读取 {filename} 失败: {e}")
+    
+    # 按日期排序（最新在前）
+    items.sort(key=lambda x: x.get('date', ''), reverse=True)
+    return items
+
+def generate_index(items):
+    """生成首页"""
+    content = ''
+    if not items:
+        content = '<p>暂无内容</p>'
+    else:
+        content = '<ul class="item-list">\n'
+        for item in items[:5]:  # 首页只显示最新5条
+            title = item.get('title', '无标题')
+            description = item.get('description', '')
+            date = item.get('date', '')
+            tags = item.get('tags', [])
+            slug = item.get('slug', title.replace(' ', '-').lower())
+            
+            item_html = f'''
+<li class="item">
+    <h2><a href="{slug}.html">{title}</a></h2>
+    <div class="meta">{date}</div>
+    <div class="description">{description}</div>
+    <div class="tags">
+'''
+            for tag in tags:
+                item_html += f'        <span class="tag">{tag}</span>\n'
+            
+            item_html += '    </div>\n</li>\n'
+            content += item_html
+        
+        content += '</ul>\n'
+        if len(items) > 5:
+            content += f'<p style="text-align: center; margin-top: 30px;"><a href="archive.html">查看全部 {len(items)} 条内容 →</a></p>'
+    
+    html = INDEX_TEMPLATE.format(
+        title='首页 - ' + site_config['title'],
+        site_title=site_config['title'],
+        site_subtitle=site_config['subtitle'],
+        nav=NAV_HTML,
+        content=content,
+        generated_date=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    )
+    
+    output_path = os.path.join(OUTPUT_DIR, 'index.html')
+    with open(output_path, 'w', encoding='utf-8') as f:
+        f.write(html)
+    print(f"生成了 {output_path}")
+
+def generate_archive(items):
+    """生成归档页"""
+    content = '<h2>归档</h2>\n<ul class="item-list">\n'
+    
+    for item in items:
+        title = item.get('title', '无标题')
+        description = item.get('description', '')
+        date = item.get('date', '')
+        slug = item.get('slug', title.replace(' ', '-').lower())
+        
+        item_html = f'''
+<li class="item">
+    <h3 style="margin-bottom: 8px;"><a href="{slug}.html" style="color: #222; text-decoration: none;">{title}</a></h3>
+    <div class="meta">{date}</div>
+    <div class="description">{description}</div>
+</li>
+'''
+        content += item_html
+    
+    content += '</ul>\n'
+    
+    html = INDEX_TEMPLATE.format(
+        title='归档 - ' + site_config['title'],
+        site_title=site_config['title'],
+        site_subtitle=site_config['subtitle'],
+        nav=NAV_HTML,
+        content=content,
+        generated_date=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    )
+    
+    output_path = os.path.join(OUTPUT_DIR, 'archive.html')
+    with open(output_path, 'w', encoding='utf-8') as f:
+        f.write(html)
+    print(f"生成了 {output_path}")
+
+def generate_detail_pages(items):
+    """生成详情页"""
+    for item in items:
+        title = item.get('title', '无标题')
+        date = item.get('date', '')
+        content_text = item.get('content', '')
+        tags = item.get('tags', [])
+        slug = item.get('slug', title.replace(' ', '-').lower())
+        
+        content = f'''
+<div class="content">
+    <h1>{title}</h1>
+    <div class="meta">发布于 {date}</div>
+    <div style="margin: 20px 0;">
+        {''.join([f'<span class="tag">{tag}</span>' for tag in tags])}
+    </div>
+    <div style="margin-top: 30px;">
+        {content_text}
+    </div>
+    <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #eee;">
+        <a href="javascript:history.back()">← 返回</a>
+    </div>
+</div>
+'''
+        
+        html = INDEX_TEMPLATE.format(
+            title=f'{title} - {site_config["title"]}',
+            site_title=site_config['title'],
+            site_subtitle=site_config['subtitle'],
+            nav=NAV_HTML,
+            content=content,
+            generated_date=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        )
+        
+        output_path = os.path.join(OUTPUT_DIR, f'{slug}.html')
+        with open(output_path, 'w', encoding='utf-8') as f:
+            f.write(html)
+        print(f"生成了 {output_path}")
+
+def main():
+    global site_config
+    
+    # 创建输出目录
+    if not os.path.exists(OUTPUT_DIR):
+        os.makedirs(OUTPUT_DIR)
+        print(f"创建了输出目录 {OUTPUT_DIR}")
+    
+    # 读取网站配置
+    config_path = os.path.join(DATA_DIR, 'config.json')
+    if os.path.exists(config_path):
+        with open(config_path, 'r', encoding='utf-8') as f:
+            site_config = json.load(f)
+    else:
+        site_config = {
+            'title': '我的网站',
+            'subtitle': '简约分享'
+        }
+    
+    # 加载数据
+    items = load_data()
+    print(f"加载了 {len(items)} 条数据")
+    
+    # 生成页面
+    generate_index(items)
+    generate_archive(items)
+    generate_detail_pages(items)
+    
+    print("\n全部生成完成！")
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,137 @@
+🤖 专家求助请求
+文件：crawler/miit.py
+错误信息：
+C:\Users\86182\Desktop\my_employees\crawler\miit.py:8: DeprecationWarning: 'pkgutil.find_loader' is deprecated and slated for removal in Python 3.14; use importlib.util.find_spec() instead
+  if not pkgutil.find_loader(package.replace('beautifulsoup4', 'bs4')):
+C:\Develop\Python\Lib\site-packages\soupsieve\css_parser.py:876: FutureWarning: The pseudo class ':contains' is deprecated, ':-soup-contains' should be used moving forward.
+  warnings.warn(  # noqa: B028
+
+当前代码内容：
+
+```python
+import sys
+import subprocess
+import pkgutil
+
+# 自动安装缺失依赖
+required_packages = ['requests', 'beautifulsoup4', 'pandas']
+for package in required_packages:
+    if not pkgutil.find_loader(package.replace('beautifulsoup4', 'bs4')):
+        subprocess.check_call([sys.executable, '-m', 'pip', 'install', package])
+
+import requests
+from bs4 import BeautifulSoup
+import pandas as pd
+import time
+import os
+from urllib.parse import urljoin
+
+# 配置信息
+BASE_URL = "https://www.miit.gov.cn"
+NEWS_LIST_URL = "https://www.miit.gov.cn/1146347/1146386/1146389/index.html"
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Accept-Language": "zh-CN,zh;q=0.9",
+    "Accept-Encoding": "gzip, deflate",
+    "Connection": "keep-alive"
+}
+KEYWORD = "人工智能"
+SAVE_PATH = "miit_ai_news.csv"
+
+def get_news_list(page_url):
+    """获取新闻列表页的新闻链接和标题"""
+    news_list = []
+    try:
+        response = requests.get(page_url, headers=HEADERS, timeout=10, verify=False)
+        response.encoding = "utf-8"
+        soup = BeautifulSoup(response.text, "html.parser")
+        
+        # 查找新闻列表项（根据工信部网站结构调整选择器）
+        articles = soup.select("div.clist-con li a")
+        for article in articles:
+            title = article.get_text().strip()
+            if KEYWORD in title:
+                href = article.get("href")
+                full_url = urljoin(BASE_URL, href)
+                news_list.append({
+                    "title": title,
+                    "url": full_url
+                })
+        # 获取下一页链接（适配工信部分页结构）
+        next_page = soup.select_one("a:contains('下一页')")
+        next_url = None
+        if next_page and next_page.get('href') != 'javascript:;':
+            next_href = next_page.get("href")
+            next_url = urljoin(page_url, next_href)
+        return news_list, next_url
+    except Exception as e:
+        print(f"获取列表页出错: {e}")
+        return [], None
+
+def get_news_content(news_url):
+    """获取单条新闻的详细内容和发布时间"""
+    try:
+        response = requests.get(news_url, headers=HEADERS, timeout=10, verify=False)
+        response.encoding = "utf-8"
+        soup = BeautifulSoup(response.text, "html.parser")
+        
+        # 获取发布时间（适配多种选择器）
+        time_element = soup.select_one("div.source-time") or soup.select_one("div.article-info span")
+        publish_time = time_element.get_text().strip() if time_element else ""
+        
+        # 获取正文内容（适配多种选择器）
+        content_element = soup.select_one("div.article-body") or soup.select_one("div.content") or soup.select_one("#con_l")
+        content = content_element.get_text().strip() if content_element else ""
+        
+        return {
+            "publish_time": publish_time,
+            "content": content
+        }
+    except Exception as e:
+        print(f"获取新闻内容出错 {news_url}: {e}")
+        return {
+            "publish_time": "",
+            "content": ""
+        }
+
+def main():
+    # 创建保存目录
+    os.makedirs(os.path.dirname(SAVE_PATH) if os.path.dirname(SAVE_PATH) else ".", exist_ok=True)
+    
+    all_news = []
+    current_url = NEWS_LIST_URL
+    page_count = 1
+    
+    print(f"开始抓取工信部含'{KEYWORD}'的新闻...")
+    
+    while current_url and page_count <= 5:  # 减少最大抓取页数避免超时
+        print(f"正在抓取第 {page_count} 页: {current_url}")
+        news_list, next_url = get_news_list(current_url)
+        
+        for news in news_list:
+            print(f"正在抓取: {news['title']}")
+            content_info = get_news_content(news['url'])
+            news.update(content_info)
+            all_news.append(news)
+            time.sleep(1.5)  # 增加延迟避免被封
+        
+        current_url = next_url
+        page_count += 1
+        time.sleep(2)
+    
+    # 保存到CSV
+    if all_news:
+        df = pd.DataFrame(all_news)
+        df.to_csv(SAVE_PATH, index=False, encoding="utf_8_sig")
+        print(f"抓取完成，共获取到 {len(all_news)} 条含'{KEYWORD}'的新闻，已保存到 {SAVE_PATH}")
+    else:
+        print(f"未找到含'{KEYWORD}'的新闻")
+
+if __name__ == "__main__":
+    import urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    main()
+
+```
+
+请提供下一步修复指令。
