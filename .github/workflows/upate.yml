@@ -1,0 +1,29 @@
+name: 每周自动更新AI风向标
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'   # 每周一上午11点（北京时间）
+  workflow_dispatch:       # 支持手动触发
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安装依赖
+        run: |
+          pip install requests beautifulsoup4 openpyxl python-docx
+      - name: 运行爬虫和生成网站
+        run: |
+          python update_all.py
+      - name: 提交变更
+        run: |
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add docs/ data/ TASKS.md
+          git commit -m "自动更新网站内容 $(date +'%Y-%m-%d')" || echo "无变更"
+          git push
