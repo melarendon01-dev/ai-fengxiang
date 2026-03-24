@@ -44,10 +44,6 @@ jobs:
 
       # 4. 运行更新脚本
       - name: Run update_all.py
-        env:
-          # 如需要 API 密钥，在 GitHub Secrets 中配置
-          # OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          # PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
         run: |
           python update_all.py
 
