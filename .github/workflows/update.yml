@@ -40,7 +40,7 @@ jobs:
           # 如果有 requirements.txt，取消下面的注释
           # if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
           # 安装常用依赖（根据实际需要调整）
-          pip install requests openai
+          pip install requests beautifulsoup4 openpyxl python-docx
 
       # 4. 运行更新脚本
       - name: Run update_all.py
